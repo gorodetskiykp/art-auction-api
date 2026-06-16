@@ -5,359 +5,496 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Art Auction MVP</title>
-    <link rel="stylesheet" href="css/styles.css">
+    <!-- Подключаем Bulma -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+    <!-- Иконки для красоты -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
+
+    <style>
+        /* Минимальные правки под Bulma */
+        [v-cloak] {
+            display: none;
+        }
+
+        .lot-card {
+            transition: transform 0.2s;
+        }
+
+        .lot-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .price-tag {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #363636;
+        }
+
+        .winner-badge {
+            background-color: #ff3860;
+            color: white;
+            padding: 0.2em 0.6em;
+            border-radius: 4px;
+            font-size: 0.8em;
+        }
+
+        .ts-wrapper {
+            width: 100%;
+        }
+
+        .ts-control {
+            border-radius: 4px;
+            border: 1px solid #dbdbdb;
+            min-height: 38px;
+            display: flex;
+            align-items: center;
+        }
+
+        .is-small .ts-control {
+            min-height: 30px;
+            font-size: 0.8rem;
+        }
+    </style>
 </head>
 
-<body>
+<body class="has-background-light">
 
     <div id="app" v-cloak>
-        <!-- Header -->
-        <div class="header">
-            <h1>🎨 Art Auction</h1>
-            <div v-if="token">
-                <span style="margin-right: 15px;">👤 {{ currentUser.email }}</span>
-                <button class="btn btn-danger" @click="logout">Выйти</button>
-            </div>
-        </div>
-
-        <!-- Auth Block -->
-        <div v-if="!token" class="card" style="max-width: 400px; margin: 50px auto;">
-            <h3>{{ isRegistering ? 'Регистрация' : 'Вход' }}</h3>
-            <input v-model="loginForm.email" type="email" placeholder="Email">
-            <input v-model="loginForm.password" type="password" placeholder="Пароль">
-            <div style="display: flex; gap: 10px; margin-top: 10px;">
-                <button class="btn" @click="handleAuth" style="flex: 1;">{{ isRegistering ? 'Зарегистрироваться' :
-                    'Войти' }}</button>
-                <button class="btn btn-secondary" @click="toggleMode" style="flex: 1;">{{ isRegistering ? 'Есть аккаунт'
-                    : 'Нет аккаунта' }}</button>
-            </div>
-            <p v-if="errorMessage" class="error-msg">⚠️ {{ errorMessage }}</p>
-        </div>
-
-        <!-- Main Interface -->
-        <div v-else>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h2>Аукционы</h2>
-                <button class="btn btn-success" @click="showCreateForm = !showCreateForm">+ Добавить лот</button>
-            </div>
-
-            <!-- Панель фильтров и сортировки -->
-            <div class="card" style="padding: 15px; display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
-                <!-- Фильтр видимости -->
-                <div>
-                    <label style="font-weight: bold; margin-right: 5px;">Видимость:</label>
-                    <select v-model="filterScope" style="padding: 5px; border-radius: 4px;">
-                        <option value="all">Все лоты</option>
-                        <option value="my">Только мои</option>
-                    </select>
+        <!-- Navbar -->
+        <nav class="navbar is-dark" role="navigation" aria-label="main navigation">
+            <div class="container">
+                <div class="navbar-brand">
+                    <a class="navbar-item" href="#">
+                        <span class="icon mr-2"><i class="fas fa-palette"></i></span>
+                        <strong>Art Auction</strong>
+                    </a>
                 </div>
-
-                <!-- Фильтр статуса -->
-                <div>
-                    <label style="font-weight: bold; margin-right: 5px;">Статус:</label>
-                    <select v-model="filterStatus" style="padding: 5px; border-radius: 4px;">
-                        <option value="all">Любой статус</option>
-                        <option value="active">Активен</option>
-                        <option value="reserved">🏆 Я выиграл (Резерв)</option>
-                        <option value="sold">Продано</option>
-                        <option value="draft">Черновик</option>
-                        <option value="archived">Архив</option>
-                    </select>
-                </div>
-
-                <!-- Фильтр типа покупки -->
-                <div>
-                    <label style="font-weight: bold; margin-right: 5px;">Тип:</label>
-                    <select v-model="filterType" style="padding: 5px; border-radius: 4px;">
-                        <option value="all">Все лоты</option>
-                        <option value="buy_now">🚀 Мгновенная покупка</option>
-                    </select>
-                </div>
-
-                <div style="border-left: 1px solid #dee2e6; height: 30px; margin: 0 10px;"></div>
-
-                <!-- Блок сортировки (НЕДЕЛИМЫЙ) -->
-                <div style="display: flex; align-items: center; gap: 8px; white-space: nowrap;">
-                    <label style="font-weight: bold;">Сортировка:</label>
-                    <select v-model="sortBy" style="padding: 5px; border-radius: 4px;">
-                        <option value="end_date">По дате</option>
-                        <option value="price">По цене</option>
-                    </select>
-
-                    <!-- Кнопки только со стрелками -->
-                    <button class="btn btn-secondary" @click="sortDirection = 'asc'"
-                        :style="{opacity: sortDirection === 'asc' ? 1 : 0.5, padding: '5px 10px'}"
-                        title="По возрастанию">⬆️</button>
-                    <button class="btn btn-secondary" @click="sortDirection = 'desc'"
-                        :style="{opacity: sortDirection === 'desc' ? 1 : 0.5, padding: '5px 10px'}"
-                        title="По убыванию">⬇️</button>
-                </div>
-
-                <div style="margin-left: auto; color: #6c757d; font-size: 0.9em;">
-                    Найдено: {{ filteredArtworks.length }}
-                </div>
-            </div>
-
-            <!-- Create Form -->
-            <div v-if="showCreateForm" class="card" style="border: 2px solid #198754;">
-                <h3>Новый лот</h3>
-                <label>Название:</label><input v-model="newLot.title">
-                <label>Художник:</label><input v-model="newLot.artist_name">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                    <div>
-                        <label>Год создания:</label>
-                        <input v-model="newLot.year_created" placeholder="Например: 2023">
-                    </div>
-                    <div>
-                        <label>Размеры (см):</label>
-                        <input v-model="newLot.dimensions" placeholder="50x70">
-                    </div>
-                </div>
-                <label>Материалы:</label>
-                <input v-model="newLot.materials" placeholder="Холст, масло">
-                <label>Стартовая цена:</label><input v-model="newLot.start_price" type="number">
-                <label>Цена моментальной покупки:</label><input v-model="newLot.buy_now_price" type="number">
-                <label>Шаг ставки:</label><input v-model="newLot.bid_increment" type="number">
-                <label>Конец аукциона:</label><input v-model="newLot.auction_end" type="datetime-local">
-                <label>Описание:</label><textarea v-model="newLot.description" rows="3"></textarea>
-                <button class="btn btn-success" @click="createArtwork">Опубликовать</button>
-                <button class="btn btn-secondary" @click="showCreateForm = false">Отмена</button>
-            </div>
-
-            <!-- Artworks List -->
-            <div v-if="loading" style="text-align: center; padding: 20px;">Загрузка...</div>
-
-            <div v-for="art in filteredArtworks" :key="art.id" class="card">
-                <div class="lot-header">
-                    <div>
-                        <h2 style="margin-top: 0;">{{ art.title }}</h2>
-
-                        <!-- Бейджик победителя -->
-                        <span v-if="art.buyer_id === currentUser.id" class="badge"
-                            style="background: #d63384; color: white;">
-                            🎉 Вы победили!
-                        </span>
-
-                        <span class="badge" :style="{ background: getStatusColor(art.status) }">{{
-                            getStatusName(art.status) }}</span>
-                        <span v-if="art.artist_name" class="badge">Художник: {{ art.artist_name }}</span>
-                    </div>
-
-                    <div style="text-align: right;">
-                        <!-- Итоговая цена (видна всегда) -->
-                        <div class="price-tag">{{ formatPrice(art.current_price) }} ₽</div>
-
-                        <!-- Информация ТОЛЬКО для активных аукционов -->
-                        <template v-if="art.status === 'active'">
-                            <div style="font-size: 0.9em; color: #6c757d; margin-top: 2px;">
-                                Шаг: +{{ formatPrice(art.bid_increment) }} ₽
+                <div class="navbar-menu">
+                    <div class="navbar-end">
+                        <div v-if="token" class="navbar-item">
+                            <div class="buttons">
+                                <span class="button is-static">👤 {{ currentUser.email }}</span>
+                                <button class="button is-danger is-outlined" @click="logout">
+                                    <span class="icon"><i class="fas fa-sign-out-alt"></i></span>
+                                    <span>Выйти</span>
+                                </button>
                             </div>
-
-                            <div v-if="art.buy_now_price"
-                                style="color: #d63384; font-weight: bold; font-size: 1.1em; margin-top: 5px;">
-                                🚀 Купить за: {{ formatPrice(art.buy_now_price) }} ₽
-                            </div>
-
-                            <small style="display: block; margin-top: 5px; color: #6c757d; font-weight: bold;">
-                                ⏳ Осталось: {{ getTimeRemaining(art.auction_end) }}
-                            </small>
-                        </template>
-
-                        <!-- Информация для ЗАВЕРШЕННЫХ аукционов -->
-                        <template v-else-if="['reserved', 'sold'].includes(art.status)">
-                            <small style="display: block; margin-top: 5px; color: #198754; font-weight: bold;">
-                                ✅ Аукцион завершен
-                            </small>
-                        </template>
-                    </div>
-                </div>
-
-                <p>{{ art.description }}</p>
-
-                <!-- Детали лота: Год, Материалы, Размеры -->
-                <div v-if="art.year_created || art.materials || art.dimensions"
-                    style="font-size: 0.9em; color: #495057; margin-bottom: 10px; line-height: 1.6; background: #f8f9fa; padding: 10px; border-radius: 6px;">
-                    <span v-if="art.year_created">📅 <strong>Год:</strong> {{ art.year_created }}</span>
-                    <span v-if="art.year_created && (art.materials || art.dimensions)"> | </span>
-                    <span v-if="art.materials">🎨 <strong>Материалы:</strong> {{ art.materials }}</span>
-                    <span v-if="art.materials && art.dimensions"> | </span>
-                    <span v-if="art.dimensions">📏 <strong>Размеры:</strong> {{ art.dimensions }}</span>
-                </div>
-
-                <!-- Панель управления для ВЛАДЕЛЬЦА -->
-                <div v-if="currentUser.id && art.owner_id === currentUser.id"
-                    style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-top: 15px;">
-
-                    <!-- Если ЧЕРНОВИК -->
-                    <div v-if="art.status === 'draft'">
-                        <strong>📝 Черновик</strong>
-                        <div style="margin: 10px 0; display: flex; gap: 10px;">
-                            <button class="btn btn-primary" @click="editLot(art)">Редактировать</button>
-                            <button class="btn btn-success" @click="activateLot(art.id)">🚀 Запустить аукцион</button>
-                            <button class="btn btn-danger" @click="deleteLot(art.id)">🗑 Удалить</button>
                         </div>
                     </div>
+                </div>
+            </div>
+        </nav>
 
-                    <!-- Если АКТИВЕН -->
-                    <div v-else-if="art.status === 'active'">
-                        <!-- Проверяем, не истекло ли время -->
-                        <template v-if="getTimeRemaining(art.auction_end) === 'Завершено'">
-                            <strong style="color: #dc3545;">⏳ Аукцион завершен</strong>
-                            <p style="font-size: 0.9em; color: #6c757d;">Ожидается обновление статуса...</p>
-                        </template>
-                        
-                        <template v-else>
-                            <strong>📊 Аукцион идет</strong>
-                            <div style="margin-top: 5px;">
-                                <button class="btn btn-danger" @click="cancelAuction(art.id)">❌ Отменить</button>
+        <section class="section">
+            <div class="container">
+
+                <!-- Auth Block -->
+                <div v-if="!token" class="columns is-centered">
+                    <div class="column is-half-tablet is-one-third-desktop">
+                        <div class="box has-text-centered">
+                            <h3 class="title is-4">{{ isRegistering ? 'Регистрация' : 'Вход' }}</h3>
+                            <div class="field">
+                                <div class="control has-icons-left">
+                                    <input v-model="loginForm.email" class="input" type="email" placeholder="Email">
+                                    <span class="icon is-small is-left"><i class="fas fa-envelope"></i></span>
+                                </div>
                             </div>
-                        </template>
-                    </div>
-
-                    <!-- Если АРХИВ -->
-                    <div v-else-if="art.status === 'archived'">
-                        <strong>📦 Архив</strong>
-                        <div style="margin: 10px 0; display: flex; gap: 10px;">
-                            <button class="btn btn-primary" @click="restoreLot(art.id)">♻️ В черновики</button>
-                            <button class="btn btn-danger" @click="deleteLot(art.id)">🗑 Удалить навсегда</button>
+                            <div class="field">
+                                <div class="control has-icons-left">
+                                    <input v-model="loginForm.password" class="input" type="password"
+                                        placeholder="Пароль">
+                                    <span class="icon is-small is-left"><i class="fas fa-lock"></i></span>
+                                </div>
+                            </div>
+                            <div class="field is-grouped is-grouped-centered mt-4">
+                                <p class="control">
+                                    <button class="button is-primary" @click="handleAuth">
+                                        {{ isRegistering ? 'Зарегистрироваться' : 'Войти' }}
+                                    </button>
+                                </p>
+                                <p class="control">
+                                    <button class="button is-light" @click="toggleMode">
+                                        {{ isRegistering ? 'Есть аккаунт' : 'Нет аккаунта' }}
+                                    </button>
+                                </p>
+                            </div>
+                            <p v-if="errorMessage" class="help is-danger">⚠️ {{ errorMessage }}</p>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Если ПРОДАЖА/РЕЗЕРВ -->
-                    <div v-else-if="['reserved', 'sold'].includes(art.status)">
-                        <strong>📊 Статус: {{ getStatusName(art.status) }}</strong>
-                        <div style="margin-top: 5px; display: flex; gap: 10px;">
-
-
-
-                            <!-- Кнопка подтверждения продажи (для админа или финального шага) -->
-                            <button v-if="art.status === 'reserved'" class="btn btn-success"
-                                @click="finalizeSale(art.id)">
-                                ✅ Подтвердить продажу
-                            </button>
-
-                            <!-- Кнопка для ХУДОЖНИКА на этапе РЕЗЕРВА -->
-                            <button v-if="art.status === 'reserved' && art.owner_id === currentUser.id"
-                                class="btn btn-danger" @click="declineDeal(art.id)">
-                                ❌ Сделка не состоялась
+                <!-- Main Interface -->
+                <div v-else>
+                    <div class="level">
+                        <div class="level-left">
+                            <h2 class="title is-3">Аукционы</h2>
+                        </div>
+                        <div class="level-right">
+                            <button class="button is-success" @click="showCreateForm = !showCreateForm">
+                                <span class="icon"><i class="fas fa-plus"></i></span>
+                                <span>Добавить лот</span>
                             </button>
                         </div>
                     </div>
-                </div>
 
-                <!-- Блок ставок и покупки (ТОЛЬКО ДЛЯ АКТИВНЫХ И НЕ ВЛАДЕЛЬЦЕВ) -->
-                <div v-if="art.status === 'active'"
-                    style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                    <!-- Filters Panel -->
+                    <div class="box mb-5">
+                        <div class="columns is-vcentered is-multiline">
+                            <div class="column is-narrow">
+                                <label class="label is-small">Видимость:</label>
+                                <div class="select is-small">
+                                    <select v-model="filterScope">
+                                        <option value="all">Все лоты</option>
+                                        <option value="my">Только мои</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="column is-narrow">
+                                <label class="label is-small">Статус:</label>
+                                <div class="select is-small">
+                                    <select v-model="filterStatus">
+                                        <option value="active">Активен</option>
+                                        <option value="all">Любой статус</option>
+                                        <option value="reserved">🏆 Я выиграл</option>
+                                        <option value="sold">Продано</option>
+                                        <option value="draft">Черновик</option>
+                                        <option value="archived">Архив</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="column is-narrow">
+                                <label class="label is-small">Тип:</label>
+                                <div class="select is-small">
+                                    <select v-model="filterType">
+                                        <option value="all">Все</option>
+                                        <option value="buy_now">🚀 Мгновенная покупка</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="column is-narrow" style="min-width: 200px;">
+                                <label class="label is-small">Художник:</label>
+                                <div class="control">
+                                    <!-- Обычный select, который Tom Select превратит в крутой поиск -->
+                                    <select id="artist-filter" v-model="filterArtist" placeholder="Выберите или начните печатать...">
+                                        <option value="">Все художники</option>
+                                        <option v-for="artist in uniqueArtists" :key="artist" :value="artist">{{ artist }}</option>
+                                    </select>
+                                </div>
+                            </div>
 
-                    <!-- Кнопки для покупателя -->
-                    <div v-if="currentUser.id && art.owner_id !== currentUser.id"
-                        style="display: flex; gap: 10px; align-items: center;">
-                        <button class="btn" @click="quickBid(art.id)" :disabled="loading">
-                            Сделать ставку (+{{ formatPrice(art.bid_increment) }})
-                        </button>
+                            <div class="column is-narrow">
+                                <div class="divider has-background-grey-lighter is-vertical"></div>
+                            </div>
 
-                        <button v-if="art.buy_now_price" class="btn btn-success" @click="buyNow(art.id)">
-                            Купить сразу
-                        </button>
-                    </div>
-
-                    <!-- Сообщение для владельца -->
-                    <div v-else-if="currentUser.id && art.owner_id === currentUser.id"
-                        style="color: #6c757d; font-style: italic;">
-                        👤 Это ваш лот. Управление доступно в панели выше.
-                    </div>
-
-                    <p v-if="lastActionMsg[art.id]" style="color: #0d6efd; margin-top: 10px; font-size: 0.9em;">
-                        ✅ {{ lastActionMsg[art.id] }}
-                    </p>
-                </div>
-
-                <!-- Сообщение о завершении для покупателей -->
-                <div v-else-if="['reserved', 'sold', 'archived'].includes(art.status) && currentUser.id && art.owner_id !== currentUser.id"
-                    style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin: 15px 0; text-align: center; color: #6c757d; font-weight: bold;">
-                    🔒 Аукцион завершен
-                </div>
-
-                <!-- Лог ставок (Оптимизированный) -->
-                <div v-if="(art.status === 'active' || art.status === 'reserved') && currentUser.id"
-                    style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;">
-
-                    <button class="btn btn-secondary" style="font-size: 0.8em; padding: 5px 10px;"
-                        @click="toggleHistory(art.id)">
-                        {{ showHistory[art.id] ? '📜 Скрыть историю' : '📜 Показать историю ставок' }}
-                    </button>
-
-                    <!-- Показываем блок только если showHistory === true -->
-                    <div v-if="showHistory[art.id]"
-                        style="margin-top: 10px; max-height: 150px; overflow-y: auto; font-size: 0.9em; background: #fff; padding: 10px; border-radius: 6px;">
-
-                        <!-- Индикатор загрузки -->
-                        <div v-if="loadingHistory[art.id]" style="text-align: center; color: #6c757d;">
-                            Загрузка...
-                        </div>
-
-                        <!-- Список ставок -->
-                        <div v-else-if="bidHistories[art.id] && bidHistories[art.id].length > 0">
-                            <div v-for="bid in bidHistories[art.id]" :key="bid.id"
-                                style="padding: 4px 0; border-bottom: 1px solid #f8f9fa; display: flex; justify-content: space-between;"
-                                :style="{ color: bid.bidder_id === currentUser.id ? '#198754' : '#333', fontWeight: bid.bidder_id === currentUser.id ? 'bold' : 'normal' }">
-
-                                <span>
-                                    {{ formatDate(bid.created_at) }}
-                                    <span v-if="bid.bidder_id === currentUser.id">(Вы)</span>
-                                </span>
-                                <span>{{ formatPrice(bid.amount) }} ₽</span>
+                            <div class="column is-narrow">
+                                <label class="label is-small">Сортировка:</label>
+                                <div class="select is-small">
+                                    <select v-model="sortBy">
+                                        <option value="end_date">По дате</option>
+                                        <option value="price">По цене</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="column is-narrow pt-5">
+                                <div class="buttons are-small">
+                                    <button class="button" :class="{'is-primary': sortDirection === 'asc'}"
+                                        @click="sortDirection = 'asc'" title="По возрастанию">⬆️</button>
+                                    <button class="button" :class="{'is-primary': sortDirection === 'desc'}"
+                                        @click="sortDirection = 'desc'" title="По убыванию">⬇️</button>
+                                </div>
+                            </div>
+                            <div class="column">
+                                <p class="has-text-right has-text-grey is-size-7">Найдено: {{ filteredArtworks.length }}
+                                </p>
                             </div>
                         </div>
+                    </div>
 
-                        <!-- Если ставок нет -->
-                        <div v-else style="color: #6c757d; text-align: center;">
-                            Ставок пока нет.
+                    <!-- Create Form -->
+                    <div v-if="showCreateForm" class="box has-background-success-light mb-5">
+                        <h3 class="title is-5">Новый лот</h3>
+                        <div class="columns">
+                            <div class="column is-8">
+                                <div class="field">
+                                    <label class="label">Название</label>
+                                    <div class="control"><input v-model="newLot.title" class="input" type="text"></div>
+                                </div>
+                                <div class="field">
+                                    <label class="label">Художник</label>
+                                    <div class="control"><input v-model="newLot.artist_name" class="input" type="text">
+                                    </div>
+                                </div>
+                                <div class="columns">
+                                    <div class="column">
+                                        <div class="field">
+                                            <label class="label">Год</label>
+                                            <div class="control"><input v-model="newLot.year_created" class="input">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="column">
+                                        <div class="field">
+                                            <label class="label">Размеры</label>
+                                            <div class="control"><input v-model="newLot.dimensions" class="input"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="field">
+                                    <label class="label">Материалы</label>
+                                    <div class="control"><input v-model="newLot.materials" class="input"></div>
+                                </div>
+                                <div class="field">
+                                    <label class="label">Описание</label>
+                                    <div class="control"><textarea v-model="newLot.description" class="textarea"
+                                            rows="2"></textarea></div>
+                                </div>
+                            </div>
+                            <div class="column is-4">
+                                <div class="field">
+                                    <label class="label">Стартовая цена</label>
+                                    <div class="control"><input v-model="newLot.start_price" class="input"
+                                            type="number"></div>
+                                </div>
+                                <div class="field">
+                                    <label class="label">Купить сразу</label>
+                                    <div class="control"><input v-model="newLot.buy_now_price" class="input"
+                                            type="number"></div>
+                                </div>
+                                <div class="field">
+                                    <label class="label">Шаг ставки</label>
+                                    <div class="control"><input v-model="newLot.bid_increment" class="input"
+                                            type="number"></div>
+                                </div>
+                                <div class="field">
+                                    <label class="label">Конец аукциона</label>
+                                    <div class="control"><input v-model="newLot.auction_end" class="input"
+                                            type="datetime-local"></div>
+                                </div>
+                            </div>
                         </div>
+                        <div class="field is-grouped is-grouped-right">
+                            <p class="control"><button class="button is-success"
+                                    @click="createArtwork">Опубликовать</button></p>
+                            <p class="control"><button class="button" @click="showCreateForm = false">Отмена</button>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Artworks List -->
+                    <div v-if="loading" class="has-text-centered p-5">
+                        <progress class="progress is-small is-primary" max="100">Loading</progress>
+                    </div>
+
+                    <div class="columns is-multiline">
+                        <div v-for="art in filteredArtworks" :key="art.id" class="column is-4-desktop is-6-tablet">
+                            <div class="card lot-card">
+                                <header class="card-header">
+                                    <p class="card-header-title">
+                                        {{ art.title }}
+                                    </p>
+                                    <div class="card-header-icon">
+                                        <span class="tag" :class="{
+                                            'is-success': art.status === 'active', 
+                                            'is-warning': art.status === 'reserved',
+                                            'is-info': art.status === 'draft',
+                                            'is-dark': ['sold', 'archived'].includes(art.status)
+                                        }">{{ getStatusName(art.status) }}</span>
+                                    </div>
+                                </header>
+
+                                <div class="card-content">
+                                    <div class="content">
+                                        <div v-if="art.buyer_id === currentUser.id"
+                                            class="winner-badge is-inline-block mb-2">
+                                            🎉 Вы победили!
+                                        </div>
+
+                                        <p class="subtitle is-6 has-text-grey">
+                                            Художник:
+                                            <a v-if="art.artist_name" href="#"
+                                                @click.prevent="selectArtist(art.artist_name)"
+                                                class="has-text-link has-text-weight-semibold">
+                                                {{ art.artist_name }}
+                                            </a>
+                                            <span v-else>Не указан</span>
+                                        </p>
+
+                                        <div
+                                            class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+                                            <div class="price-tag">{{ formatPrice(art.current_price || art.start_price)
+                                                }} ₽</div>
+
+                                            <template v-if="art.status === 'active'">
+                                                <div v-if="art.buy_now_price"
+                                                    class="has-text-danger has-text-weight-bold">
+                                                    🚀 {{ formatPrice(art.buy_now_price) }} ₽
+                                                </div>
+                                                <small class="has-text-grey">⏳ {{ getTimeRemaining(art.auction_end)
+                                                    }}</small>
+                                            </template>
+                                            <template v-else-if="['reserved', 'sold'].includes(art.status)">
+                                                <span class="tag is-success">✅ Завершено</span>
+                                            </template>
+                                        </div>
+
+                                        <p class="is-size-7">{{ art.description }}</p>
+
+                                        <div v-if="art.year_created || art.materials || art.dimensions"
+                                            class="tags has-addons mt-2">
+                                            <span v-if="art.year_created" class="tag is-light">📅 {{ art.year_created
+                                                }}</span>
+                                            <span v-if="art.dimensions" class="tag is-light">📏 {{ art.dimensions
+                                                }}</span>
+                                            <span v-if="art.materials" class="tag is-light">🎨 {{ art.materials
+                                                }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <footer class="card-footer is-block p-3 has-background-white-ter">
+                                    <!-- Owner Controls -->
+                                    <div v-if="currentUser.id && art.owner_id === currentUser.id" class="mb-3">
+                                        <div v-if="art.status === 'draft'" class="buttons are-small">
+                                            <button class="button is-primary" @click="editLot(art)">✏️ Изменить</button>
+                                            <button class="button is-success" @click="activateLot(art.id)">🚀
+                                                Старт</button>
+                                            <button class="button is-danger is-outlined"
+                                                @click="deleteLot(art.id)">🗑</button>
+                                        </div>
+                                        <div v-else-if="art.status === 'active'" class="buttons are-small">
+                                            <button class="button is-danger is-small" @click="cancelAuction(art.id)">❌
+                                                Отменить</button>
+                                        </div>
+                                        <div v-else-if="art.status === 'archived'" class="buttons are-small">
+                                            <button class="button is-info is-small" @click="restoreLot(art.id)">♻️
+                                                Восстановить</button>
+                                            <button class="button is-danger is-small" @click="deleteLot(art.id)">🗑
+                                                Удалить</button>
+                                        </div>
+                                        <div v-else-if="art.status === 'reserved'" class="buttons are-small">
+                                            <button class="button is-danger is-small" @click="declineDeal(art.id)">❌
+                                                Отказ</button>
+                                            <button class="button is-success is-small" @click="finalizeSale(art.id)">✅
+                                                Продано</button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Buyer Actions -->
+                                    <div v-if="art.status === 'active' && currentUser.id && art.owner_id !== currentUser.id"
+                                        class="buttons">
+                                        <button class="button is-primary is-fullwidth" @click="quickBid(art.id)">
+                                            Ставка (+{{ formatPrice(art.bid_increment) }})
+                                        </button>
+                                        <button v-if="art.buy_now_price" class="button is-success is-fullwidth"
+                                            @click="buyNow(art.id)">
+                                            Купить сейчас
+                                        </button>
+                                    </div>
+
+                                    <div v-else-if="['reserved', 'sold', 'archived'].includes(art.status)"
+                                        class="has-text-centered has-text-grey is-size-7">
+                                        🔒 Аукцион завершен
+                                    </div>
+
+                                    <!-- Bid History Toggle -->
+                                    <div v-if="(art.status === 'active' || art.status === 'reserved') && currentUser.id"
+                                        class="mt-2">
+                                        <button class="button is-small is-fullwidth is-light"
+                                            @click="toggleHistory(art.id)">
+                                            {{ showHistory[art.id] ? 'Скрыть историю' : 'Показать ставки' }}
+                                        </button>
+
+                                        <div v-if="showHistory[art.id]" class="mt-2 p-2 has-background-white"
+                                            style="max-height: 120px; overflow-y: auto; font-size: 0.8em;">
+                                            <div v-if="loadingHistory[art.id]" class="has-text-centered">Загрузка...
+                                            </div>
+                                            <div v-else-if="bidHistories[art.id] && bidHistories[art.id].length > 0">
+                                                <div v-for="bid in bidHistories[art.id]" :key="bid.id"
+                                                    class="is-flex is-justify-content-space-between py-1"
+                                                    :style="{ color: bid.bidder_id === currentUser.id ? '#48c774' : '', fontWeight: bid.bidder_id === currentUser.id ? 'bold' : '' }">
+                                                    <span>{{ formatDate(bid.created_at) }} <span
+                                                            v-if="bid.bidder_id === currentUser.id">(Вы)</span></span>
+                                                    <span>{{ formatPrice(bid.amount) }} ₽</span>
+                                                </div>
+                                            </div>
+                                            <div v-else class="has-text-centered has-text-grey">Ставок нет</div>
+                                        </div>
+                                    </div>
+                                </footer>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="filteredArtworks.length === 0 && !loading" class="has-text-centered p-6">
+                        <h3 class="title is-5 has-text-grey">🔍 Ничего не найдено</h3>
+                        <button v-if="token" class="button is-success mt-3" @click="showCreateForm = true">Создать
+                            первый лот</button>
                     </div>
                 </div>
             </div>
-
-            <div v-if="filteredArtworks.length === 0 && !loading"
-                style="text-align: center; color: #6c757d; padding: 40px;">
-                <h3>🔍 Ничего не найдено</h3>
-                <button v-if="token" class="btn btn-success" @click="showCreateForm = true">Создать лот</button>
-            </div>
-        </div>
+        </section>
 
         <!-- Edit Modal -->
-        <div v-if="showEditModal"
-            style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000;">
-            <div class="card" style="width: 500px; max-width: 90%;">
-                <h3>✏️ Редактирование</h3>
-                <label>Название:</label><input v-model="editForm.title">
-                <label>Художник:</label><input v-model="editForm.artist_name">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                    <div>
-                        <label>Год создания:</label>
-                        <input v-model="editForm.year_created">
+        <div v-if="showEditModal" class="modal is-active">
+            <div class="modal-background" @click="showEditModal = false"></div>
+            <div class="modal-card">
+                <header class="modal-card-head">
+                    <p class="modal-card-title">✏️ Редактирование лота</p>
+                    <button class="delete" aria-label="close" @click="showEditModal = false"></button>
+                </header>
+                <section class="modal-card-body">
+                    <div class="field"><label class="label">Название</label>
+                        <div class="control"><input v-model="editForm.title" class="input"></div>
                     </div>
-                    <div>
-                        <label>Размеры (см):</label>
-                        <input v-model="editForm.dimensions">
+                    <div class="field"><label class="label">Художник</label>
+                        <div class="control"><input v-model="editForm.artist_name" class="input"></div>
                     </div>
-                </div>
-                <label>Материалы:</label>
-                <input v-model="editForm.materials">
-                <label>Стартовая цена:</label><input v-model="editForm.start_price" type="number">
-                <label>Цена моментальной покупки:</label><input v-model="editForm.buy_now_price" type="number">
-                <label>Шаг ставки:</label><input v-model="editForm.bid_increment" type="number">
-                <label>Конец аукциона:</label><input v-model="editForm.auction_end" type="datetime-local">
-                <label>Описание:</label><textarea v-model="editForm.description" rows="4"></textarea>
-                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px;">
-                    <button class="btn btn-secondary" @click="showEditModal = false">Отмена</button>
-                    <button class="btn btn-success" @click="saveEdit">Сохранить</button>
-                </div>
+                    <div class="columns">
+                        <div class="column field"><label class="label">Год</label>
+                            <div class="control"><input v-model="editForm.year_created" class="input"></div>
+                        </div>
+                        <div class="column field"><label class="label">Размеры</label>
+                            <div class="control"><input v-model="editForm.dimensions" class="input"></div>
+                        </div>
+                    </div>
+                    <div class="field"><label class="label">Материалы</label>
+                        <div class="control"><input v-model="editForm.materials" class="input"></div>
+                    </div>
+                    <div class="columns">
+                        <div class="column field"><label class="label">Старт. цена</label>
+                            <div class="control"><input v-model="editForm.start_price" class="input" type="number">
+                            </div>
+                        </div>
+                        <div class="column field"><label class="label">Купить за</label>
+                            <div class="control"><input v-model="editForm.buy_now_price" class="input" type="number">
+                            </div>
+                        </div>
+                        <div class="column field"><label class="label">Шаг</label>
+                            <div class="control"><input v-model="editForm.bid_increment" class="input" type="number">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field"><label class="label">Конец</label>
+                        <div class="control"><input v-model="editForm.auction_end" class="input" type="datetime-local">
+                        </div>
+                    </div>
+                    <div class="field"><label class="label">Описание</label>
+                        <div class="control"><textarea v-model="editForm.description" class="textarea"></textarea></div>
+                    </div>
+                </section>
+                <footer class="modal-card-foot is-justify-content-flex-end">
+                    <button class="button" @click="showEditModal = false">Отмена</button>
+                    <button class="button is-success" @click="saveEdit">Сохранить изменения</button>
+                </footer>
             </div>
         </div>
     </div>
 
     <script type="module" src="js/app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+
 </body>
 
 </html>

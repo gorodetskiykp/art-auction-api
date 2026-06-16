@@ -23,6 +23,8 @@ createApp({
             bidHistories: {},
             loadingHistory: {},
             showHistory: {},
+            filterArtist: '',
+            artistSelectInstance: null,
 
             showCreateForm: false,
             newLot: {
@@ -58,6 +60,12 @@ createApp({
     },
 
     computed: {
+        uniqueArtists() {
+            const artists = this.artworks
+                .map(art => art.artist_name)
+                .filter(name => name && name.trim() !== ''); // Убираем пустые
+            return [...new Set(artists)].sort(); // Убираем дубликаты и сортируем
+        },
         filteredArtworks() {
             let result = [...this.artworks]; // Создаем копию массива
 
@@ -74,6 +82,14 @@ createApp({
             // 3. Фильтр по типу продажи (только с кнопкой "Купить сейчас")
             if (this.filterType === 'buy_now') {
                 result = result.filter(art => art.buy_now_price && art.buy_now_price > 0);
+            }
+
+            // Фильтр по художнику
+            if (this.filterArtist) {
+                const search = this.filterArtist.toLowerCase();
+                result = result.filter(art =>
+                    art.artist_name && art.artist_name.toLowerCase().includes(search)
+                );
             }
 
             // 4. Сортировка
@@ -105,6 +121,14 @@ createApp({
             } catch (e) { auth.logout(); }
             await this.fetchArtworks();
         }
+        this.$nextTick(() => {
+            this.artistSelectInstance = new TomSelect("#artist-filter", {
+                create: false,
+                sortField: { field: "text", direction: "asc" },
+                placeholder: "Поиск автора...",
+                maxOptions: null
+            });
+        });
     },
     beforeUnmount() {
         this.stopTimer();
@@ -120,6 +144,17 @@ createApp({
             } catch (e) {
                 alert(e.message); // Покажем ошибку, если есть ставки (защита бэкенда)
             }
+        },
+        selectArtist(name) {
+            this.filterArtist = name;
+            
+            // Принудительно обновляем виджет Tom Select
+            if (this.artistSelectInstance) {
+                this.artistSelectInstance.setValue(name);
+            }
+
+            this.filterScope = 'all'; 
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         },
         startTimer() {
             this.timerInterval = setInterval(() => {
