@@ -1,0 +1,17 @@
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 900px; margin: 0 auto; padding: 20px; background: #f8f9fa; color: #333; }
+.card { background: white; padding: 20px; margin-bottom: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: transform 0.2s; }
+.card:hover { transform: translateY(-2px); }
+.btn { background: #0d6efd; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 6px; font-weight: 500; transition: background 0.2s; }
+.btn:hover { background: #0b5ed7; }
+.btn:disabled { background: #adb5bd; cursor: not-allowed; }
+.btn-secondary { background: #6c757d; }
+.btn-danger { background: #dc3545; }
+.btn-success { background: #198754; }
+input, textarea, select { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ced4da; border-radius: 6px; box-sizing: border-box; }
+.price-tag { font-size: 1.4em; font-weight: bold; color: #198754; }
+.error-msg { color: #dc3545; background: #f8d7da; padding: 10px; border-radius: 6px; margin-top: 10px; }
+.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+.lot-header { display: flex; justify-content: space-between; align-items: start; }
+.badge { background: #e9ecef; padding: 4px 8px; border-radius: 4px; font-size: 0.8em; color: #495057; }
+label { font-weight: bold; display: block; margin-top: 10px; }
+[v-cloak] { display: none; }
